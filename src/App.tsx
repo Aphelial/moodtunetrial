@@ -136,7 +136,7 @@ export default function App() {
                 <button key={l.page} onClick={() => setPage(l.page)} style={{ background:'none', border:'none', cursor:'pointer', fontSize:'0.65rem', color:'var(--muted)', fontFamily:"'DM Mono',monospace", letterSpacing:'0.08em', textTransform:'uppercase' }}>{l.label}</button>
               ))}
             </div>
-            <div style={{ fontSize:'0.65rem', color:'var(--muted)', letterSpacing:'0.05em' }}>Magbanua · Magayones · TIP 2025–2026</div>
+            <div style={{ fontSize:'0.65rem', color:'var(--muted)', letterSpacing:'0.05em' }}>Bisnar · Magayones · Magbanua · TIP 2025–2026</div>
           </div>
         </footer>
       </div>

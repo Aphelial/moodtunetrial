@@ -1,19 +1,19 @@
 export function AboutPage() {
   const members = [
     {
-      name: 'Magbanua',
+      name: 'Magayones',
       role: 'Frontend & Emotion Detection',
       emoji: '🎭',
       desc: 'Led the UI design and implemented the facial emotion detection system using face-api.js and real-time computer vision.',
     },
     {
-      name: 'Magayones',
+      name: 'Magbanua',
       role: 'Backend & Music Integration',
       emoji: '🎵',
-      desc: 'Built the Spotify API integration, voice control system, and handled the playlist recommendation logic.',
+      desc: 'Built the Music integration and voice control system',
     },
     {
-      name: 'Bisnor',
+      name: 'Bisnar',
       role: 'Research & Documentation',
       emoji: '📖',
       desc: 'Conducted research on emotion recognition technologies and prepared project documentation and presentation materials.',
@@ -112,9 +112,6 @@ export function AboutPage() {
           <blockquote style={{ fontFamily: "'Playfair Display', serif", fontSize: 'clamp(1.3rem, 3vw, 1.9rem)', fontWeight: 700, lineHeight: 1.5, letterSpacing: '-0.01em', color: 'var(--text)', marginBottom: 32 }}>
             "To make music discovery more <em style={{ color: 'var(--accent-gold)' }}>human</em> — by letting technology understand how you feel, not just what you type."
           </blockquote>
-          <p style={{ fontSize: '0.85rem', lineHeight: 1.9, color: 'var(--muted)' }}>
-            MoodTune was built as part of our capstone research at TIP, combining computer vision, natural language processing, and music recommendation systems into one seamless emotional experience.
-          </p>
         </div>
       </section>
     </div>

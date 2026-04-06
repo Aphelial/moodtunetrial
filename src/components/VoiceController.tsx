@@ -6,6 +6,20 @@ interface VoiceControllerProps {
   onToast: (message: string, type: ToastType) => void;
 }
 
+/* ── Word-to-digit map ────────────────────────────────────── */
+const NUMBER_WORDS: Record<string, string> = {
+  zero: '0', one: '1', two: '2', to: '2', too: '2', three: '3',
+  four: '4', for: '4', five: '5', six: '6', sixes: '6',
+  seven: '7', eight: '8', ate: '8', nine: '9', ten: '10',
+};
+
+/** Replace every spoken number-word with its digit equivalent */
+function normalizeNumbers(raw: string): string {
+  return raw
+    .replace(/\b(zero|one|two|to|too|three|four|for|five|six|sixes|seven|eight|ate|nine|ten)\b/gi,
+      (match) => NUMBER_WORDS[match.toLowerCase()] ?? match);
+}
+
 export function VoiceController({ onCommand, onToast }: VoiceControllerProps) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
@@ -21,27 +35,41 @@ export function VoiceController({ onCommand, onToast }: VoiceControllerProps) {
 
     r.onresult = (e: any) => {
       const idx = e.resultIndex;
-      const text: string = e.results[idx][0].transcript.toLowerCase();
-      setTranscript(text);
+      const rawText: string = e.results[idx][0].transcript.toLowerCase().trim();
+      setTranscript(rawText);
 
       if (e.results[idx].isFinal) {
-        // Song number
-        const songMatch = text.match(/(?:play|select|choose|pick)\s+(?:song\s+)?(\d+)/);
+        const text = normalizeNumbers(rawText);
+
+        const songMatch = text.match(
+          /(?:play|select|choose|pick|song)\s+(?:song\s+)?(\d+)/
+        );
         if (songMatch) {
-          onCommand(`play-${songMatch[1]}`);
-          onToast(`Playing song ${songMatch[1]}`, 'success');
+          const num = songMatch[1];
+          onCommand(`play-${num}`);
+          onToast(`Playing song ${num}`, 'success');
           setTranscript('');
           return;
         }
-        // Other commands
+
+        const looseNum = text.match(/(\d+)/);
+        if (looseNum && /play|select|choose|pick|song/.test(text)) {
+          const num = looseNum[1];
+          onCommand(`play-${num}`);
+          onToast(`Playing song ${num}`, 'success');
+          setTranscript('');
+          return;
+        }
+
         if (text.includes('pause') || text.includes('stop')) {
           onCommand('pause'); onToast('Paused', 'info'); setTranscript('');
-        } else if (text.includes('play')) {
-          onCommand('play'); onToast('Playing', 'success'); setTranscript('');
         } else if (text.includes('next')) {
           onCommand('next'); onToast('Next song', 'info'); setTranscript('');
         } else if (text.includes('previous') || text.includes('back')) {
           onCommand('previous'); onToast('Previous song', 'info'); setTranscript('');
+        } else if (text.includes('play')) {
+          // Generic "play" is checked LAST so it never shadows a specific song request
+          onCommand('play'); onToast('Playing', 'success'); setTranscript('');
         }
       }
     };
@@ -111,7 +139,7 @@ export function VoiceController({ onCommand, onToast }: VoiceControllerProps) {
 
       {isListening && (
         <p style={{ color: 'var(--muted)', fontSize: '0.65rem', textAlign: 'center', letterSpacing: '0.05em' }}>
-          Say: "Play song 1" · "Pause" · "Next" · "Previous"
+          Say: "Play song six" · "Play 3" · "Pause" · "Next" · "Previous"
         </p>
       )}
     </div>

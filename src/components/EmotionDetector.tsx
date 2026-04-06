@@ -17,7 +17,6 @@ export function EmotionDetector({ onEmotionDetected }: EmotionDetectorProps) {
   const [faceApiReady, setFaceApiReady] = useState(false);
   const loopActiveRef = useRef(false);
 
-  // Load face-api.js from CDN
   useEffect(() => {
     if ((window as any).faceapi) { setFaceApiReady(true); return; }
     if (document.getElementById('face-api-script')) return;
@@ -52,7 +51,6 @@ export function EmotionDetector({ onEmotionDetected }: EmotionDetectorProps) {
             setCurrentEmotion(mapped);
             onEmotionDetected(mapped);
 
-            // Draw bounding box
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
             const ctx = canvas.getContext('2d');
@@ -88,15 +86,12 @@ export function EmotionDetector({ onEmotionDetected }: EmotionDetectorProps) {
 
       video.srcObject = stream;
 
-      // Set active immediately so the video element becomes visible
       setStatus('active');
 
-      // Wait for video to be ready, then start loop
       const startWhenReady = () => {
         if (video.readyState >= 2 && video.videoWidth > 0) {
           runLoop();
         } else {
-          // Poll every 100ms until ready
           setTimeout(startWhenReady, 100);
         }
       };
@@ -117,7 +112,6 @@ export function EmotionDetector({ onEmotionDetected }: EmotionDetectorProps) {
     }
   }, [faceApiReady, runLoop]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       loopActiveRef.current = false;
