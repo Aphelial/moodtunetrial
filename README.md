@@ -1,11 +1,11 @@
-# MoodTune Spotify
+# MoodTune
 
-A React application that uses `face-api.js` for emotion detection and (presumably) maps it to Spotify music.
+A React application that uses `face-api.js` for emotion detection and plays mood-matched music.
 
 ## Features
 
 - Emotion detection using `face-api.js`.
-- (Future/Partial) Spotify integration.
+- Local MP3 playback with curated playlists.
 
 ## Getting Started
 

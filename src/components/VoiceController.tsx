@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { ToastType } from './Toast';
 
 interface VoiceControllerProps {
@@ -20,10 +20,49 @@ function normalizeNumbers(raw: string): string {
       (match) => NUMBER_WORDS[match.toLowerCase()] ?? match);
 }
 
+/* ── Sound effect ────────────────────────────────────────── */
+function playDoneSound(success: boolean) {
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sine';
+    if (success) {
+      osc.frequency.setValueAtTime(523, ctx.currentTime);     // C5
+      osc.frequency.setValueAtTime(659, ctx.currentTime + 0.1); // E5
+    } else {
+      osc.frequency.setValueAtTime(330, ctx.currentTime);     // E4
+      osc.frequency.setValueAtTime(262, ctx.currentTime + 0.1); // C4
+    }
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.25);
+  } catch { /* ignore browsers that block AudioContext */ }
+}
+
+type FlashState = 'none' | 'success' | 'fail';
+
 export function VoiceController({ onCommand, onToast }: VoiceControllerProps) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
+  const [flash, setFlash] = useState<FlashState>('none');
   const recognitionRef = useRef<any>(null);
+
+  const stopRecognition = useCallback((result: FlashState = 'none') => {
+    const r = recognitionRef.current;
+    if (r) { r._shouldRestart = false; r.stop(); }
+    setIsListening(false);
+
+    // visual flash
+    setFlash(result);
+    setTimeout(() => { setFlash('none'); setTranscript(''); }, 1200);
+
+    // sound effect
+    playDoneSound(result === 'success');
+  }, []);
 
   useEffect(() => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -40,6 +79,7 @@ export function VoiceController({ onCommand, onToast }: VoiceControllerProps) {
 
       if (e.results[idx].isFinal) {
         const text = normalizeNumbers(rawText);
+        let matched = false;
 
         const songMatch = text.match(
           /(?:play|select|choose|pick|song)\s+(?:song\s+)?(\d+)/
@@ -48,29 +88,36 @@ export function VoiceController({ onCommand, onToast }: VoiceControllerProps) {
           const num = songMatch[1];
           onCommand(`play-${num}`);
           onToast(`Playing song ${num}`, 'success');
-          setTranscript('');
-          return;
+          matched = true;
         }
 
-        const looseNum = text.match(/(\d+)/);
-        if (looseNum && /play|select|choose|pick|song/.test(text)) {
-          const num = looseNum[1];
-          onCommand(`play-${num}`);
-          onToast(`Playing song ${num}`, 'success');
-          setTranscript('');
-          return;
+        if (!matched) {
+          const looseNum = text.match(/(\d+)/);
+          if (looseNum && /play|select|choose|pick|song/.test(text)) {
+            const num = looseNum[1];
+            onCommand(`play-${num}`);
+            onToast(`Playing song ${num}`, 'success');
+            matched = true;
+          }
         }
 
-        if (text.includes('pause') || text.includes('stop')) {
-          onCommand('pause'); onToast('Paused', 'info'); setTranscript('');
-        } else if (text.includes('next')) {
-          onCommand('next'); onToast('Next song', 'info'); setTranscript('');
-        } else if (text.includes('previous') || text.includes('back')) {
-          onCommand('previous'); onToast('Previous song', 'info'); setTranscript('');
-        } else if (text.includes('play')) {
-          // Generic "play" is checked LAST so it never shadows a specific song request
-          onCommand('play'); onToast('Playing', 'success'); setTranscript('');
+        if (!matched) {
+          if (text.includes('pause') || text.includes('stop')) {
+            onCommand('pause'); onToast('Paused', 'info'); matched = true;
+          } else if (text.includes('next')) {
+            onCommand('next'); onToast('Next song', 'info'); matched = true;
+          } else if (text.includes('previous') || text.includes('back')) {
+            onCommand('previous'); onToast('Previous song', 'info'); matched = true;
+          } else if (text.includes('play')) {
+            onCommand('play'); onToast('Playing', 'success'); matched = true;
+          }
         }
+
+        if (!matched) {
+          onToast(`Didn't catch that: "${rawText}"`, 'error');
+        }
+
+        stopRecognition(matched ? 'success' : 'fail');
       }
     };
 
@@ -84,18 +131,38 @@ export function VoiceController({ onCommand, onToast }: VoiceControllerProps) {
 
     recognitionRef.current = r;
     return () => { r._shouldRestart = false; r.stop(); };
-  }, [onCommand, onToast]);
+  }, [onCommand, onToast, stopRecognition]);
 
   const toggle = () => {
     const r = recognitionRef.current;
     if (!r) { onToast('Speech recognition not supported in this browser', 'error'); return; }
     if (isListening) {
-      r._shouldRestart = false; r.stop(); setIsListening(false); setTranscript('');
+      stopRecognition();
     } else {
       r._shouldRestart = true; r.start(); setIsListening(true);
       onToast('Voice control activated', 'success');
     }
   };
+
+  const flashBg =
+    flash === 'success' ? 'rgba(80,200,120,0.25)' :
+    flash === 'fail' ? 'rgba(255,80,80,0.25)' :
+    isListening ? 'rgba(255,107,138,0.15)' : 'rgba(255,107,138,0.08)';
+
+  const flashBorder =
+    flash === 'success' ? 'rgba(80,200,120,0.6)' :
+    flash === 'fail' ? 'rgba(255,80,80,0.6)' :
+    isListening ? 'rgba(255,107,138,0.5)' : 'rgba(255,107,138,0.25)';
+
+  const flashIcon =
+    flash === 'success' ? '✅' :
+    flash === 'fail' ? '❌' :
+    isListening ? '🎙️' : '🔇';
+
+  const flashLabel =
+    flash === 'success' ? 'Done!' :
+    flash === 'fail' ? 'Not recognized' :
+    isListening ? 'Listening...' : 'Activate Voice Control';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -104,15 +171,17 @@ export function VoiceController({ onCommand, onToast }: VoiceControllerProps) {
         style={{
           display: 'flex', alignItems: 'center', gap: 10,
           width: '100%', padding: '14px 20px',
-          background: isListening ? 'rgba(255,107,138,0.15)' : 'rgba(255,107,138,0.08)',
-          border: `1px solid ${isListening ? 'rgba(255,107,138,0.5)' : 'rgba(255,107,138,0.25)'}`,
-          color: 'var(--accent-pink)', fontFamily: "'DM Mono', monospace",
+          background: flashBg,
+          border: `1px solid ${flashBorder}`,
+          color: flash === 'success' ? '#50c878' : flash === 'fail' ? '#ff5050' : 'var(--accent-pink)',
+          fontFamily: "'DM Mono', monospace",
           fontSize: '0.7rem', letterSpacing: '0.1em', textTransform: 'uppercase',
           cursor: 'pointer', borderRadius: 2,
+          transition: 'all 0.3s ease',
         }}
       >
-        <span>{isListening ? '🎙️' : '🔇'}</span>
-        <span>{isListening ? 'Listening...' : 'Activate Voice Control'}</span>
+        <span>{flashIcon}</span>
+        <span>{flashLabel}</span>
         {isListening && (
           <div style={{ marginLeft: 'auto', display: 'flex', gap: 2, alignItems: 'center' }}>
             {[8, 14, 10, 16, 8].map((h, i) => (
@@ -145,3 +214,4 @@ export function VoiceController({ onCommand, onToast }: VoiceControllerProps) {
     </div>
   );
 }
+
